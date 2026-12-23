@@ -1,0 +1,236 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Anton", "Impact", "Arial Narrow", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --color-charcoal: #171e19;
+  --color-graphite: #272727;
+  --color-sage: #b7c6c2;
+  --color-gold: #ffe17c;
+  --color-space: #090a0f;
+  --color-foot: #0a0a0a;
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root {
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: #fff;
+  color: #000;
+  font-family: var(--font-sans);
+  letter-spacing: -0.02em;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Hide the native cursor only where the custom one is shown */
+@media (pointer: fine) {
+  body,
+  a,
+  button,
+  [role="button"],
+  summary,
+  select,
+  label {
+    cursor: none;
+  }
+  input,
+  textarea {
+    cursor: text;
+  }
+}
+@media (pointer: coarse) {
+  .nx-cursor {
+    display: none;
+  }
+}
+
+::selection {
+  background: #ffe17c;
+  color: #000;
+}
+
+/* ---------- type helpers ---------- */
+.headline {
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 0.9;
+}
+.meta {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.display {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  line-height: 0.9;
+  letter-spacing: normal;
+  font-weight: 400;
+}
+
+/* ---------- reveal system (one IntersectionObserver in <RevealRoot/>) ---------- */
+.rv-word {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(0.4em);
+  transition:
+    transform 1s var(--ease),
+    opacity 0.9s var(--ease);
+  transition-delay: calc(var(--i, 0) * 38ms + var(--base, 0ms));
+}
+.rv.is-in .rv-word {
+  opacity: 1;
+  transform: none;
+}
+.rv-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding-bottom: 0.06em;
+}
+.rv-letter {
+  display: inline-block;
+  transform: translateY(105%);
+  transition: transform 1s var(--ease);
+  transition-delay: calc(var(--i, 0) * 55ms + var(--base, 0ms));
+}
+.rv.is-in .rv-letter {
+  transform: none;
+}
+[data-rev] {
+  opacity: 0;
+  transform: translateY(24px);
+  transition:
+    opacity 0.9s var(--ease),
+    transform 1s var(--ease);
+  transition-delay: var(--d, 0ms);
+}
+[data-rev].is-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- marquee ---------- */
+@keyframes nx-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.nx-marquee-track {
+  animation: nx-marquee 30s linear infinite;
+}
+.nx-marquee:hover .nx-marquee-track {
+  animation-play-state: paused;
+}
+
+@keyframes nx-ticker {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+.nx-ticker {
+  animation: nx-ticker 40s linear infinite;
+}
+
+/* ---------- image hover: grayscale -> colour ---------- */
+.img-gray img {
+  filter: grayscale(1);
+  transition:
+    filter 700ms var(--ease),
+    transform 700ms var(--ease);
+}
+.img-gray:hover img {
+  filter: grayscale(0);
+  transform: scale(1.05);
+}
+
+/* grid background */
+.grid-bg {
+  background-image:
+    linear-gradient(to right, #b7c6c220 1px, transparent 1px),
+    linear-gradient(to bottom, #b7c6c220 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+.grid-bg-light {
+  background-image:
+    linear-gradient(to right, #171e1912 1px, transparent 1px),
+    linear-gradient(to bottom, #171e1912 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* yellow highlight bar behind a word */
+.hl {
+  position: relative;
+  display: inline-block;
+  z-index: 0;
+}
+.hl::before {
+  content: "";
+  position: absolute;
+  inset: 8% -4% 2% -4%;
+  background: #ffe17c;
+  transform: rotate(-2deg);
+  z-index: -1;
+}
+
+@keyframes nx-pulse-bar {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes nx-skeleton {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.skeleton {
+  background: rgb(0 0 0 / 0.07);
+  border-radius: 6px;
+  animation: nx-skeleton 1.4s ease-in-out infinite;
+}
+
+/* sample-data hatch pattern for tables/cards */
+.hatch {
+  background-image: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.035) 0 6px, transparent 6px 12px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rv-word,
+  .rv-letter,
+  [data-rev] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .nx-marquee-track,
+  .nx-ticker {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
