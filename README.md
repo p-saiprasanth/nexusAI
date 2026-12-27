@@ -18,11 +18,13 @@ Live and demo data are **separate**: every row has `source = 'live' | 'demo'`; t
 ## Quick start
 
 ```bash
-npm install
+npm ci                        # install versions recorded in package-lock.json
 cp .env.example .env          # set DATABASE_URL and NX_ENCRYPTION_KEY (openssl rand -hex 32)
-npx drizzle-kit push          # or apply drizzle/*.sql in order
+npx drizzle-kit migrate --config=drizzle.local.config.ts
 npm run dev                   # http://localhost:3000
 ```
+
+Use a **fresh local PostgreSQL database** for development and tests, not a production database. The explicit `drizzle.local.config.ts` reads your configured `DATABASE_URL` and refuses to migrate if it is not set. The existing platform configuration remains available for compatibility.
 
 Sign up at `/login` — a new workspace is created and sample data is loaded once (Demo mode). Connect a real provider key under **Models → Provider connections**, then run an execution. In development `NX_ALLOW_GUEST` defaults to on (browser-cookie workspaces); it is **off in production** unless you set it.
 
@@ -31,10 +33,10 @@ Sign up at `/login` — a new workspace is created and sample data is loaded onc
 | Task | Command |
 | --- | --- |
 | Type check / lint / build | `npx tsc --noEmit` · `npx eslint .` · `npm run build` |
-| Unit tests (no DB) | `npx tsx --test tests/unit.test.ts` |
-| Integration tests (Postgres, mocked provider HTTP) | `npx tsx --test tests/integration.test.ts` |
+| Unit tests (no DB) | `node --import tsx --test tests/unit.test.ts` |
+| Integration tests (dedicated test DB, mocked provider HTTP) | `node --import tsx --test tests/integration.test.ts` |
 | HTTP e2e (running server) | `BASE_URL=http://localhost:3000 node tests/e2e.mjs` |
-| SDK e2e (running server) | `BASE_URL=http://localhost:3000 npx tsx tests/sdk.e2e.ts` |
+| SDK e2e (running server) | `BASE_URL=http://localhost:3000 node --import tsx tests/sdk.e2e.ts` |
 | Seed / clear demo data | `npx tsx scripts/seed.ts --project=<workspace id> [--clear]` |
 | Dedicated eval worker | `npx tsx scripts/worker.ts` |
 
@@ -45,7 +47,7 @@ See `.env.example`. Required: `DATABASE_URL`, `NX_ENCRYPTION_KEY` (production re
 ## Deployment
 
 1. Provision PostgreSQL 14+; set the env vars above (secrets via your platform's secret store, never committed).
-2. `npx drizzle-kit migrate` (SQL in `drizzle/`) or `push` for a fresh database; `npm run build && npm start`.
+2. Run `npx drizzle-kit migrate --config=drizzle.local.config.ts` (SQL in `drizzle/`) only against the intended database, then `npm run build && npm start`.
 3. Health check: `GET /api/health` (executes `select 1`).
 4. Run behind HTTPS; cookies become `Secure; SameSite=None; Partitioned` automatically when `x-forwarded-proto: https`.
 5. Backups: schedule `pg_dump` of the database (credentials are encrypted, but protect dumps and `NX_ENCRYPTION_KEY` separately). Retention: **Settings → Workspace → Purge expired** (or call `POST /api/v1/workspace/purge` from a cron).
@@ -68,6 +70,23 @@ tests/           unit · integration · HTTP e2e · SDK e2e
 ```
 
 ## Verification status (be explicit)
+
+### Independent local verification (27 December 2026)
+
+Fresh checkout tested with Node.js 24.24.0, npm 11.21.3, PostgreSQL 17.12, a dedicated synthetic localhost database and no live model-provider credentials.
+
+| Check | Result |
+| --- | --- |
+| Dependency install / lockfile consistency | 395 packages installed; `npm ci --dry-run --offline` succeeded using the populated test cache |
+| SQL migrations / explicit CLI config | Both migrations applied to a fresh database; 30 public tables; missing DATABASE_URL rejected |
+| TypeScript / ESLint | Type-check passed; 0 lint errors, 12 warnings |
+| Unit tests | 14/14 passed |
+| Real PostgreSQL integration tests | 16/16 passed; provider HTTP mocked |
+| Production build | Passed; generated the app routes |
+| HTTP end-to-end | 18/18 passed on the loopback production server |
+| SDK end-to-end | Passed after making asynchronous delivery assertions poll for the expected result rather than relying on a fixed 800 ms delay; three telemetry events persisted |
+
+These tests verify the local application paths and test fixtures, not a public deployment, real provider responses or production workload performance. Keep development/test data separate from any real data.
 
 Verified by automated tests in this repo: cost formula, classification, ranking/adaptive/circuit breaker, redaction, metrics, judge parsing, dataset parsing, crypto + rotation, provider error normalisation, persistence, retry → fallback, idempotency, pricing, evaluation runs (including partial failures and malformed judge replies), alerts, prompts, cross-tenant isolation, auth/CSRF/RBAC/API-key scopes over real HTTP, SDK against a real server.
 

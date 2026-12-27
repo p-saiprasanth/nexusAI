@@ -5,6 +5,18 @@ import { NexusAI, NexusAIError } from "../src/sdk";
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 const stamp = Date.now();
 
+// Telemetry delivery is explicitly asynchronous. Poll for the observable
+// result instead of assuming every host/database will persist it in 800ms.
+async function waitFor<T>(read: () => Promise<T>, ready: (value: T) => boolean, timeoutMs = 15_000): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  let value = await read();
+  while (!ready(value) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    value = await read();
+  }
+  return value; // Existing assertions retain the expected results.
+}
+
 async function main() {
   const su = await fetch(`${BASE}/api/v1/auth/signup`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "SDK", email: `sdk${stamp}@example.com`, password: "sdk-test-password-1" }) });
   assert.equal(su.status, 201);
@@ -27,9 +39,11 @@ async function main() {
   for await (const c of nexus.observeStream({ provider: "anthropic", model: "claude-sonnet-4-5" }, async function* () { yield "a"; await new Promise((r) => setTimeout(r, 20)); yield "b"; }, () => ({ inputTokens: 1, outputTokens: 2 }))) chunks.push(c);
   assert.deepEqual(chunks, ["a", "b"]);
 
-  await new Promise((r) => setTimeout(r, 800)); // telemetry is fire-and-forget
+  const list = (await waitFor(
+    () => nexus.listExecutions({ app: "sdk-app", mode: "live" }),
+    (result) => result.total >= 3 || errors.length > 0,
+  )) as { items: { id: string; status: string; latencyMs: number | null; ttftMs: number | null; promptPreview: string; errorCode: string | null }[]; total: number };
   assert.equal(errors.length, 0);
-  const list = (await nexus.listExecutions({ app: "sdk-app", mode: "live" })) as { items: { id: string; status: string; latencyMs: number | null; ttftMs: number | null; promptPreview: string; errorCode: string | null }[]; total: number };
   assert.equal(list.total, 3);
   const ok = list.items.find((i) => i.status === "success" && i.ttftMs == null)!;
   assert.ok(ok.latencyMs! >= 30, "latency measured by the SDK");
@@ -44,7 +58,7 @@ async function main() {
   // telemetry failures never break the host app
   const down = new NexusAI({ apiKey: secret, baseURL: "http://127.0.0.1:9", onError: (e) => errors.push(e), timeoutMs: 500 });
   assert.equal(await down.observe({ provider: "p", model: "m" }, async () => ({ result: 42 })), 42);
-  await new Promise((r) => setTimeout(r, 800));
+  await waitFor(async () => errors.length, (count) => count >= 1);
   assert.equal(errors.length, 1);
   console.log("SDK e2e passed");
 }
